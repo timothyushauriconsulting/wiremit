@@ -46,7 +46,7 @@ src/test/java/                     fee tests and endpoint tests
 
 ## Run it
 
-I focused on the API and its tests. Task 1 is `schema.sql` and `queries.sql`. Task 2 is `FeeCalculator`. Task 3 is the API. Task 4 starts both with Docker. GitHub Actions runs `mvn test` on every push.
+I focused on the API and its tests, because the fee rule, the checks, and the database have to agree there. Task 1 is `schema.sql` and `queries.sql`. Task 2 is `FeeCalculator`. Task 3 is the API. Task 4 starts both with Docker. GitHub Actions runs `mvn test` on every push.
 
 ```powershell
 docker compose up --build
