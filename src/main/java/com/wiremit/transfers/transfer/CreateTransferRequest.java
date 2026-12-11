@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 
+// The JSON body for creating a transfer, with the amount limits checked.
 public record CreateTransferRequest(
 	@NotNull(message = "customerId is required")
 	Long customerId,

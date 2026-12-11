@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+// SQL for customers, recipients, and transfers.
 @Repository
 public class TransferRepository {
 
@@ -22,6 +23,7 @@ public class TransferRepository {
 		this.jdbc = jdbc;
 	}
 
+	// True when that customer id is in the database.
 	public boolean customerExists(long customerId) {
 		return jdbc.sql("SELECT 1 FROM customers WHERE id = :id")
 			.param("id", customerId)
@@ -30,6 +32,7 @@ public class TransferRepository {
 			.isPresent();
 	}
 
+	// True when the recipient is owned by that customer.
 	public boolean recipientBelongsToCustomer(long recipientId, long customerId) {
 		return jdbc.sql("""
 				SELECT 1 FROM recipients
@@ -42,6 +45,7 @@ public class TransferRepository {
 			.isPresent();
 	}
 
+	// Inserts a pending transfer and returns the saved row.
 	public Transfer insert(long customerId, long recipientId, BigDecimal amount, BigDecimal fee, BigDecimal total) {
 		return jdbc.sql("""
 				INSERT INTO transfers (customer_id, recipient_id, amount, fee, total, status)
@@ -57,6 +61,7 @@ public class TransferRepository {
 			.single();
 	}
 
+	// Loads one transfer by id.
 	public Optional<Transfer> findById(long id) {
 		return jdbc.sql("SELECT " + TRANSFER_COLUMNS + " FROM transfers WHERE id = :id")
 			.param("id", id)
@@ -64,6 +69,7 @@ public class TransferRepository {
 			.optional();
 	}
 
+	// Sets a pending transfer to CANCELLED and returns it.
 	public Optional<Transfer> cancelIfPending(long id) {
 		return jdbc.sql("""
 				UPDATE transfers
@@ -76,6 +82,7 @@ public class TransferRepository {
 			.optional();
 	}
 
+	// Lists a customer's transfers, newest first, with an optional status.
 	public List<Transfer> findByCustomer(long customerId, TransferStatus status) {
 		if (status == null) {
 			return jdbc.sql("""
@@ -100,6 +107,7 @@ public class TransferRepository {
 			.list();
 	}
 
+	// Builds a Transfer from one SQL row.
 	private Transfer mapTransfer(ResultSet row, int rowNumber) throws SQLException {
 		return new Transfer(
 			row.getLong("id"),

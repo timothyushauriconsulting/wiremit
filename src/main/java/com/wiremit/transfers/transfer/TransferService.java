@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.wiremit.transfers.api.ApiException;
 import com.wiremit.transfers.fee.FeeCalculator;
 
+// Checks the business rules, calculates the fee, and asks the repository to save or read rows.
 @Service
 public class TransferService {
 
@@ -21,6 +22,7 @@ public class TransferService {
 		this.feeCalculator = feeCalculator;
 	}
 
+	// Rejects a bad customer, recipient, or amount, then saves a pending transfer.
 	public Transfer create(CreateTransferRequest request) {
 		BigDecimal amount = money(request.amount());
 		if (!repository.customerExists(request.customerId())) {
@@ -34,11 +36,13 @@ public class TransferService {
 		return repository.insert(request.customerId(), request.recipientId(), amount, fee, total);
 	}
 
+	// Loads one transfer or throws 404.
 	public Transfer get(long id) {
 		return repository.findById(id)
 			.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Transfer not found"));
 	}
 
+	// Cancels a pending transfer, or throws 404 or 409.
 	public Transfer cancel(long id) {
 		return repository.cancelIfPending(id).orElseGet(() -> {
 			if (repository.findById(id).isEmpty()) {
@@ -48,6 +52,7 @@ public class TransferService {
 		});
 	}
 
+	// Lists a customer's transfers, optionally filtered by status.
 	public List<Transfer> listForCustomer(long customerId, String status) {
 		if (!repository.customerExists(customerId)) {
 			throw new ApiException(HttpStatus.NOT_FOUND, "Customer not found");
@@ -55,6 +60,7 @@ public class TransferService {
 		return repository.findByCustomer(customerId, parseStatus(status));
 	}
 
+	// Turns the status query into an enum, or rejects an unknown value.
 	private static TransferStatus parseStatus(String status) {
 		if (status == null || status.isBlank()) {
 			return null;
@@ -70,6 +76,7 @@ public class TransferService {
 		}
 	}
 
+	// Keeps the amount at two decimal places.
 	private static BigDecimal money(BigDecimal amount) {
 		if (amount.stripTrailingZeros().scale() > 2) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "Amount must have at most 2 decimal places");

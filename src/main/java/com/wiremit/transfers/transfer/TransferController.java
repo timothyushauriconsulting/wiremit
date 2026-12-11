@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+// HTTP endpoints for creating, reading, cancelling, and listing transfers.
 @RestController
 public class TransferController {
 
@@ -23,21 +24,25 @@ public class TransferController {
 		this.transfers = transfers;
 	}
 
+	// Saves a pending transfer and returns 201.
 	@PostMapping("/transfers")
 	public ResponseEntity<Transfer> create(@Valid @RequestBody CreateTransferRequest request) {
 		return ResponseEntity.status(HttpStatus.CREATED).body(transfers.create(request));
 	}
 
+	// Returns one transfer, or 404 when the id is missing.
 	@GetMapping("/transfers/{id}")
 	public Transfer get(@PathVariable long id) {
 		return transfers.get(id);
 	}
 
+	// Cancels a pending transfer, or 409 when it is not pending.
 	@PatchMapping("/transfers/{id}/cancel")
 	public Transfer cancel(@PathVariable long id) {
 		return transfers.cancel(id);
 	}
 
+	// Lists one customer's transfers, newest first, with an optional status.
 	@GetMapping("/customers/{id}/transfers")
 	public List<Transfer> list(
 		@PathVariable long id,

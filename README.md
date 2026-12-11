@@ -10,6 +10,40 @@ Customers send USD to a saved recipient. The fee is 3% of the amount, minimum US
 4. **Run it anywhere.** Dockerfile, Compose (API plus database, schema and sample data loaded), environment variables, `.env.example`, and CI that runs the tests.
 5. **Presentation.** Only if shortlisted: run the service, create a transfer, reject an invalid one, cancel one, and show the three queries.
 
+## Architecture
+
+The browser page calls the Spring Boot API. Controllers pass the work to `FeeCalculator`, `TransferService`, or a repository. Repositories run SQL in PostgreSQL. Docker Compose starts the API and the database and loads `schema.sql`. GitHub Actions runs `mvn test` without a database, because those tests mock it.
+
+```
+index.html
+  -> HealthController, FeeController, TransferController, ReportController
+       -> FeeCalculator
+       -> TransferService -> TransferRepository -> PostgreSQL
+       -> ReportRepository -> PostgreSQL
+```
+
+## Folder structure
+
+```
+schema.sql                         tables and sample data
+queries.sql                        the three reports
+Dockerfile                         builds the API image
+docker-compose.yml                 starts the API and PostgreSQL
+.env.example                       placeholder database settings
+.github/workflows/tests.yml        runs mvn test on every push
+src/main/java/com/wiremit/transfers/
+  TransfersApplication.java        starts Spring Boot
+  api/                             error responses
+  fee/                             fee rule and GET /fee
+  health/                          GET /health
+  transfer/                        create, fetch, cancel, and list
+  report/                          the three SQL reports
+src/main/resources/
+  application.properties           database settings from environment variables
+  static/index.html                the page
+src/test/java/                     fee tests and endpoint tests
+```
+
 ## Run it
 
 I focused on the API and its tests. Task 1 is `schema.sql` and `queries.sql`. Task 2 is `FeeCalculator`. Task 3 is the API. Task 4 starts both with Docker. GitHub Actions runs `mvn test` on every push.
@@ -21,14 +55,11 @@ mvn test
 
 Copy `.env.example` to `.env` only if you want different database settings. The values there are placeholders. Inside Compose, the API uses the `database` service as its host. If port 8080 is already taken, start with `$env:API_PORT = "8081"; docker compose up --build`.
 
-```powershell
-curl.exe http://localhost:8080/health
-Invoke-RestMethod http://localhost:8080/transfers -Method POST -ContentType "application/json" -Body '{"customerId":1,"recipientId":1,"amount":100}'
-```
+Open http://localhost:8080 to try the fee cases, create and reject transfers, cancel one, and run the three SQL reports.
 
 ## Next
 
-Run the endpoint tests against PostgreSQL, and add a small page for creating and viewing transfers.
+Run the endpoint tests against PostgreSQL.
 
 ## Assumptions
 
