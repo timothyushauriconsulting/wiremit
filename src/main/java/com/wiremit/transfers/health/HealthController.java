@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// Reports whether the API can reach PostgreSQL.
 @RestController
 public class HealthController {
 
@@ -18,6 +19,7 @@ public class HealthController {
 		this.jdbc = jdbc;
 	}
 
+	// Returns ok, or 503 when the database query fails.
 	@GetMapping("/health")
 	public ResponseEntity<Map<String, String>> health() {
 		try {
