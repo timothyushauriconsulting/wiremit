@@ -10,26 +10,25 @@ Customers send USD to a saved recipient. The fee is 3% of the amount, minimum US
 4. **Run it anywhere.** Dockerfile, Compose (API plus database, schema and sample data loaded), environment variables, `.env.example`, and CI that runs the tests.
 5. **Presentation.** Only if shortlisted: run the service, create a transfer, reject an invalid one, cancel one, and show the three queries.
 
-## Done so far
+## Run it
 
-The service is a Spring Boot application.
-
-Task 1 is in `schema.sql` and `queries.sql`. Task 2 is `FeeCalculator`. Task 3 is the API.
+I focused on the API and its tests. Task 1 is `schema.sql` and `queries.sql`. Task 2 is `FeeCalculator`. Task 3 is the API. Task 4 starts both with Docker. GitHub Actions runs `mvn test` on every push.
 
 ```powershell
+docker compose up --build
 mvn test
-psql -d wiremit -f schema.sql
-mvn spring-boot:run
 ```
 
-Database settings are `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER`, and `DATABASE_PASSWORD`. Defaults are `localhost`, `5432`, `wiremit`, `wiremit`, and `wiremit`.
+Copy `.env.example` to `.env` only if you want different database settings. The values there are placeholders. Inside Compose, the API uses the `database` service as its host. If port 8080 is already taken, start with `$env:API_PORT = "8081"; docker compose up --build`.
 
 ```powershell
 curl.exe http://localhost:8080/health
-curl.exe -X POST http://localhost:8080/transfers -H "Content-Type: application/json" -d "{\"customerId\":1,\"recipientId\":1,\"amount\":100}"
+Invoke-RestMethod http://localhost:8080/transfers -Method POST -ContentType "application/json" -Body '{"customerId":1,"recipientId":1,"amount":100}'
 ```
 
-Docker and CI are not started.
+## Next
+
+Run the endpoint tests against PostgreSQL, and add a small page for creating and viewing transfers.
 
 ## Assumptions
 
