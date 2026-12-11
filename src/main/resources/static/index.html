@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wiremit transfers</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c2430;
+      --muted: #5c6b7a;
+      --line: #d5dde6;
+      --paper: #f6f8fb;
+      --card: #ffffff;
+      --accent: #0f6e56;
+      --bad: #9f2d2d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+    header, main { width: min(960px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 32px 0 8px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; }
+    h2 { margin: 0 0 8px; font-size: 1.25rem; }
+    p { line-height: 1.45; }
+    .muted { color: var(--muted); }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+    }
+    form, .scenarios { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 12px 0; }
+    label { display: grid; gap: 4px; font-size: 0.9rem; }
+    input, select, button {
+      font: inherit;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+    button { background: var(--accent); color: white; border-color: var(--accent); cursor: pointer; }
+    button.secondary { background: white; color: var(--ink); }
+    pre, .message { white-space: pre-wrap; font-family: Consolas, monospace; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+    th { color: var(--muted); font-weight: normal; }
+    .bad { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Wiremit transfers</h1>
+    <p class="muted">Use this page to try the fee, the API, and the three SQL reports. Start the service with Docker before opening the page. The schema file and the GitHub test run are outside this page.</p>
+    <p id="health">Checking the service...</p>
+    <button id="check-health" type="button">Check health</button>
+  </header>
+  <main>
+    <section>
+      <h2>Fee</h2>
+      <p class="muted">3% of the amount, rounded to cents, with a minimum of USD 2.00. These are the five cases from the brief.</p>
+      <div class="scenarios">
+        <button class="secondary" type="button" data-fee="10">10.00 → 2.00</button>
+        <button class="secondary" type="button" data-fee="50">50.00 → 2.00</button>
+        <button class="secondary" type="button" data-fee="66.67">66.67 → 2.00</button>
+        <button class="secondary" type="button" data-fee="100">100.00 → 3.00</button>
+        <button class="secondary" type="button" data-fee="1000">1000.00 → 30.00</button>
+      </div>
+      <pre id="fee-result"></pre>
+    </section>
+
+    <section>
+      <h2>Create a transfer</h2>
+      <form id="create-form">
+        <label>Customer id <input name="customerId" type="number" value="1" required></label>
+        <label>Recipient id <input name="recipientId" type="number" value="1" required></label>
+        <label>Amount (USD) <input name="amount" type="number" step="0.01" value="100" required></label>
+        <button type="submit">Send</button>
+      </form>
+      <div class="scenarios">
+        <button class="secondary" type="button" data-customer="1" data-recipient="1" data-amount="100">Valid 100</button>
+        <button class="secondary" type="button" data-customer="1" data-recipient="1" data-amount="5">Amount 5</button>
+        <button class="secondary" type="button" data-customer="1" data-recipient="1" data-amount="1001">Amount 1001</button>
+        <button class="secondary" type="button" data-customer="99" data-recipient="1" data-amount="100">Unknown customer</button>
+        <button class="secondary" type="button" data-customer="2" data-recipient="1" data-amount="100">Wrong recipient</button>
+        <button class="secondary" type="button" data-customer="1" data-recipient="2" data-amount="10">Amount 10</button>
+        <button class="secondary" type="button" data-customer="1" data-recipient="2" data-amount="66.67">Amount 66.67</button>
+        <button class="secondary" type="button" data-customer="1" data-recipient="2" data-amount="1000">Amount 1000</button>
+      </div>
+      <p class="muted">Customer 1 owns recipients 1 and 2. Customer 2 owns recipients 3 and 4.</p>
+      <pre id="create-result"></pre>
+    </section>
+
+    <section>
+      <h2>One transfer</h2>
+      <form id="lookup-form">
+        <label>Transfer id <input name="id" type="number" value="1" required></label>
+        <button type="submit">Get</button>
+        <button class="secondary" id="cancel" type="button">Cancel</button>
+      </form>
+      <div class="scenarios">
+        <button class="secondary" type="button" id="missing-transfer">Missing transfer 999</button>
+        <button class="secondary" type="button" id="cancel-paid">Cancel paid transfer 4</button>
+      </div>
+      <pre id="lookup-result"></pre>
+    </section>
+
+    <section>
+      <h2>A customer's transfers</h2>
+      <form id="list-form">
+        <label>Customer id <input name="customerId" type="number" value="1" required></label>
+        <label>Status
+          <select name="status">
+            <option value="">All</option>
+            <option>PENDING</option>
+            <option>PAID</option>
+            <option>FAILED</option>
+            <option>CANCELLED</option>
+          </select>
+        </label>
+        <button type="submit">Load</button>
+      </form>
+      <div class="scenarios">
+        <button class="secondary" type="button" data-list-customer="1" data-list-status="PENDING">Pending only</button>
+        <button class="secondary" type="button" data-list-customer="1" data-list-status="PAID">Paid only</button>
+        <button class="secondary" type="button" data-list-customer="3" data-list-status="">Customer 3, none sent</button>
+        <button class="secondary" type="button" data-list-customer="99" data-list-status="">Unknown customer</button>
+        <button class="secondary" type="button" data-list-customer="1" data-list-status="NOPE">Bad status</button>
+      </div>
+      <p id="list-result" class="message"></p>
+      <table>
+        <thead>
+          <tr>
+            <th>Id</th><th>Recipient</th><th>Amount</th><th>Fee</th><th>Total</th><th>Status</th><th>Created</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>SQL reports</h2>
+      <p class="muted">These are the three queries in queries.sql.</p>
+      <div class="scenarios">
+        <button class="secondary" type="button" id="report-pending">Pending older than 1 hour</button>
+        <button class="secondary" type="button" id="report-month">This month's totals</button>
+        <button class="secondary" type="button" id="report-never">Customers who never sent</button>
+      </div>
+      <p id="report-result" class="message"></p>
+      <table>
+        <thead id="report-head"></thead>
+        <tbody id="report-rows"></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const health = document.querySelector("#health");
+    const feeResult = document.querySelector("#fee-result");
+    const createResult = document.querySelector("#create-result");
+    const lookupResult = document.querySelector("#lookup-result");
+    const listResult = document.querySelector("#list-result");
+    const rows = document.querySelector("#rows");
+    const reportResult = document.querySelector("#report-result");
+    const reportHead = document.querySelector("#report-head");
+    const reportRows = document.querySelector("#report-rows");
+
+    // Formats a money value to two decimal places.
+    function money(value) {
+      return Number(value).toFixed(2);
+    }
+
+    // Writes the HTTP status and the response message into an element.
+    function show(element, result) {
+      const detail = result.body && result.body.message
+        ? result.body.message
+        : JSON.stringify(result.body, null, 2);
+      element.textContent = "HTTP " + result.status + "\n" + detail;
+      element.className = result.ok ? "" : "bad";
+    }
+
+    // Calls the API and parses the JSON body.
+    async function call(url, options) {
+      const response = await fetch(url, options);
+      const text = await response.text();
+      let body = text;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch (error) {
+        body = text;
+      }
+      return { ok: response.ok, status: response.status, body };
+    }
+
+    // Asks /health and shows whether the database answered.
+    async function checkHealth() {
+      const result = await call("/health");
+      health.textContent = result.ok
+        ? "HTTP 200  {\"status\":\"ok\"}"
+        : "HTTP " + result.status + "  database cannot be reached";
+      health.className = result.ok ? "" : "bad";
+    }
+
+    // Loads one customer's transfers into the table.
+    async function loadTransfers(customerId, status) {
+      const query = status ? "?status=" + encodeURIComponent(status) : "";
+      const result = await call("/customers/" + customerId + "/transfers" + query);
+      rows.replaceChildren();
+      if (!result.ok || !Array.isArray(result.body)) {
+        show(listResult, result);
+        return;
+      }
+      listResult.textContent = result.body.length + " transfer(s). Newest first.";
+      listResult.className = "message";
+      for (const transfer of result.body) {
+        const row = document.createElement("tr");
+        for (const value of [
+          transfer.id,
+          transfer.recipientId,
+          money(transfer.amount),
+          money(transfer.fee),
+          money(transfer.total),
+          transfer.status,
+          transfer.createdAt
+        ]) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        }
+        rows.append(row);
+      }
+    }
+
+    // Draws one SQL report as a table.
+    function renderReport(title, columns, result) {
+      reportHead.replaceChildren();
+      reportRows.replaceChildren();
+      if (!result.ok || !Array.isArray(result.body)) {
+        show(reportResult, result);
+        return;
+      }
+      reportResult.textContent = title + ": " + result.body.length + " row(s).";
+      reportResult.className = "message";
+      const head = document.createElement("tr");
+      for (const column of columns) {
+        const cell = document.createElement("th");
+        cell.textContent = column.label;
+        head.append(cell);
+      }
+      reportHead.append(head);
+      for (const item of result.body) {
+        const row = document.createElement("tr");
+        for (const column of columns) {
+          const cell = document.createElement("td");
+          const value = item[column.key];
+          cell.textContent = column.money ? money(value) : value;
+          row.append(cell);
+        }
+        reportRows.append(row);
+      }
+    }
+
+    // Fills the form, posts a transfer, and refreshes the list when it is saved.
+    async function createTransfer(customerId, recipientId, amount) {
+      const form = document.querySelector("#create-form");
+      form.customerId.value = customerId;
+      form.recipientId.value = recipientId;
+      form.amount.value = amount;
+      const result = await call("/transfers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerId: Number(customerId),
+          recipientId: Number(recipientId),
+          amount: Number(amount)
+        })
+      });
+      show(createResult, result);
+      if (result.ok) {
+        document.querySelector("#lookup-form [name=id]").value = result.body.id;
+        await loadTransfers(customerId, "");
+      }
+    }
+
+    document.querySelector("#check-health").addEventListener("click", checkHealth);
+
+    document.querySelectorAll("[data-fee]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        show(feeResult, await call("/fee?amount=" + button.dataset.fee));
+      });
+    });
+
+    document.querySelector("#create-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      await createTransfer(data.get("customerId"), data.get("recipientId"), data.get("amount"));
+    });
+
+    document.querySelectorAll("[data-amount]").forEach((button) => {
+      button.addEventListener("click", () => {
+        createTransfer(button.dataset.customer, button.dataset.recipient, button.dataset.amount);
+      });
+    });
+
+    document.querySelector("#lookup-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const id = new FormData(event.currentTarget).get("id");
+      show(lookupResult, await call("/transfers/" + id));
+    });
+
+    document.querySelector("#cancel").addEventListener("click", async () => {
+      const id = new FormData(document.querySelector("#lookup-form")).get("id");
+      const result = await call("/transfers/" + id + "/cancel", { method: "PATCH" });
+      show(lookupResult, result);
+      if (result.ok) {
+        await loadTransfers(result.body.customerId, "");
+      }
+    });
+
+    document.querySelector("#missing-transfer").addEventListener("click", async () => {
+      document.querySelector("#lookup-form [name=id]").value = 999;
+      show(lookupResult, await call("/transfers/999"));
+    });
+
+    document.querySelector("#cancel-paid").addEventListener("click", async () => {
+      document.querySelector("#lookup-form [name=id]").value = 4;
+      show(lookupResult, await call("/transfers/4/cancel", { method: "PATCH" }));
+    });
+
+    document.querySelector("#list-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      await loadTransfers(data.get("customerId"), data.get("status"));
+    });
+
+    document.querySelectorAll("[data-list-customer]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const form = document.querySelector("#list-form");
+        form.customerId.value = button.dataset.listCustomer;
+        form.status.value = button.dataset.listStatus;
+        await loadTransfers(button.dataset.listCustomer, button.dataset.listStatus);
+      });
+    });
+
+    document.querySelector("#report-pending").addEventListener("click", async () => {
+      renderReport("Pending older than 1 hour", [
+        { key: "transferId", label: "Transfer" },
+        { key: "customerName", label: "Customer" },
+        { key: "recipientName", label: "Recipient" },
+        { key: "amount", label: "Amount", money: true },
+        { key: "createdAt", label: "Created" }
+      ], await call("/reports/pending"));
+    });
+
+    document.querySelector("#report-month").addEventListener("click", async () => {
+      renderReport("This month, highest amount first", [
+        { key: "customerName", label: "Customer" },
+        { key: "totalAmount", label: "Total amount", money: true },
+        { key: "totalFees", label: "Total fees", money: true }
+      ], await call("/reports/monthly-totals"));
+    });
+
+    document.querySelector("#report-never").addEventListener("click", async () => {
+      renderReport("Customers who never sent", [
+        { key: "customerName", label: "Customer" },
+        { key: "email", label: "Email" }
+      ], await call("/reports/never-sent"));
+    });
+
+    checkHealth();
+    loadTransfers(1, "");
+  </script>
+</body>
+</html>
